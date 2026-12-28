@@ -78,7 +78,7 @@ def process_document(path):
     )
 
     st.session_state.agent = agent
-    st.session_state.document_uploaded = True
+    st.session_state.document_uploaded =  True
 
 
 
