@@ -1,75 +1,91 @@
-# RAG Chat Bot
+# PDF RAG Chatbot
 
-A Streamlit app for asking questions about PDF documents. Upload one or more PDFs, and the app indexes their text in memory so you can chat with an AI assistant about their contents.
+A Streamlit app that lets you upload PDF files and ask questions about their contents. It splits each user's PDFs into text chunks, creates Gemini embeddings, and uses a LangChain agent with Groq to retrieve relevant passages and answer questions.
 
-## How it works
+## Features
 
-1. The app extracts text from PDFs in `doc_files/`.
-2. It splits the text into overlapping chunks (1,000 characters with 200 characters of overlap).
-3. Google Gemini embeddings and an in-memory vector store make relevant passages searchable.
-4. A Groq-hosted language model uses the retrieved passages to answer questions.
-
-The document index and conversation state are held in Streamlit session memory; they are rebuilt when the app session starts again.
+- Upload one or more PDF files in the browser
+- Per-session document isolation (uploaded PDFs are processed in a temporary directory and automatically deleted right after loading)
+- Retrieve relevant document passages (with source filenames) for each question
+- Chat with an agent powered by Groq
+- Keep each conversation isolated in Streamlit session state with a unique `thread_id`
+- Reset the session and upload new PDFs from the sidebar
+- Friendly error handling for missing API keys, unreadable/empty PDFs, and API errors
 
 ## Requirements
 
 - Python 3.10 or newer
-- A Google Gemini API key for embeddings
-- A Groq API key for chat responses
+- A Google AI API key for Gemini embeddings (`GEMINI_API_KEY` or `GOOGLE_API_KEY`)
+- A Groq API key for chat completions (`GROQ_API_KEY`)
 
 ## Setup
 
-Open a terminal in the project directory and create a virtual environment:
+1. Clone this repository and enter its directory.
+2. Create and activate a virtual environment:
 
-```bash
-python -m venv .venv
-```
+   ```bash
+   python -m venv .venv
+   ```
 
-Activate it:
+   On Windows PowerShell:
 
-```bash
-# Windows PowerShell
-.venv\Scripts\Activate.ps1
+   ```powershell
+   .\.venv\Scripts\Activate.ps1
+   ```
 
-# macOS / Linux
-source .venv/bin/activate
-```
+   On macOS or Linux:
 
-Install dependencies:
+   ```bash
+   source .venv/bin/activate
+   ```
 
-```bash
-pip install -r requirements.txt
-```
+3. Install dependencies:
 
-Create a `.env` file in the project root with your API keys:
+   ```bash
+   pip install -r requirements.txt
+   ```
 
-```dotenv
-GROQ_API_KEY=your_groq_api_key
-GEMINI_API_KEY=your_gemini_api_key
-```
+4. Create a `.env` file in the project root with your API keys:
 
-The app loads environment variables with `python-dotenv`. `SERPER_API_KEY` is not currently used by the app.
+   ```dotenv
+   GROQ_API_KEY=your_groq_api_key
+   GEMINI_API_KEY=your_google_ai_api_key
+   ```
 
-## Run
+   `langchain-google-genai` checks `GOOGLE_API_KEY` first and falls back to `GEMINI_API_KEY`, so either variable works.
 
-```bash
-streamlit run app.py
-```
+   Optional overrides:
 
-Open the local URL shown in the terminal. Upload PDF files in the app, wait for processing, then ask questions in the chat box.
+   ```dotenv
+   EMBEDDING_MODEL=gemini-embedding-2
+   GROQ_MODEL=openai/gpt-oss-120b
+   RETRIEVAL_K=3
+   ```
 
-## Project structure
+5. Start the app:
+
+   ```bash
+   streamlit run streamlit_app.py
+   ```
+
+Streamlit prints a local URL to open in your browser. Upload PDFs in the app, then ask questions about them. Use **Upload new PDFs / Reset** in the sidebar to start over with different documents.
+
+## Deployment notes
+
+- Do not commit `.env` (it is ignored by Git). On hosting platforms such as Streamlit Community Cloud, add `GROQ_API_KEY` and `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) in the app's secrets/environment variables.
+- Uploaded PDFs are never stored in a shared folder on disk; each upload is read from an isolated `tempfile.TemporaryDirectory()` and removed immediately after parsing.
+- The vector store and conversation memory live in per-session RAM, so refreshing the page or restarting the server clears them, and very large PDFs or many concurrent users can increase memory usage.
+- By default `RETRIEVAL_K=3`, so broad questions like summarizing an entire long PDF may miss context; increase `RETRIEVAL_K` if needed.
+
+## Project files
 
 ```text
 .
-├── app.py             # Streamlit interface and retrieval/chat logic
-├── requirements.txt   # Python dependencies
-└── doc_files/         # Local directory used for uploaded PDFs
+├── requirements.txt    # Pinned Python dependencies
+└── streamlit_app.py    # Streamlit application
 ```
 
-## Notes
+## Current model configuration
 
-- The app accepts PDF uploads and saves them under `doc_files/` before indexing.
-- The vector store is in memory, so documents must be processed again in a new session.
-- Keep `.env` private and do not commit API keys.
-- Only upload documents you are authorized to use.
+By default, the app uses `gemini-embedding-2` for embeddings and `openai/gpt-oss-120b` through Groq for chat. You can override these using the `EMBEDDING_MODEL` and `GROQ_MODEL` environment variables.
+
